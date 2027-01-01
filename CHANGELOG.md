@@ -1,13 +1,10 @@
 # Histórico de versões
 
-## 1.5.0
+## Ainda sem versão
 
 * **Músicas Curtidas**: aparece em primeiro lugar em Minhas playlists e na escolha do NVDA+Alt+L e de Adicionar à playlist. Dá para abrir, tocar, ordenar na janela, adicionar e remover músicas, e a busca "Músicas nas minhas playlists" também procura nela.
   * O Spotify não trata as Músicas Curtidas como playlist. Por isso ela não pode ser excluída nem ter a ordem gravada, e tocar envia até 100 músicas por vez, a partir da escolhida.
   * **Nova permissão**: quem já estava conectado continua conectado; ao abrir as Músicas Curtidas pela primeira vez, o complemento pergunta e abre a página do Spotify para autorizar.
-
-## 1.4.0
-
 * **Adicionar a música que está tocando a uma playlist**: novo atalho **NVDA+Alt+L**. Escolha uma das suas playlists e pressione Enter; o NVDA confirma ("… adicionada a …"). Funciona em qualquer programa, com a janela Spotify aberta ou fechada, e também com a música pausada. Arquivos locais não podem ser adicionados, e o NVDA avisa.
 
 ## 1.3.0

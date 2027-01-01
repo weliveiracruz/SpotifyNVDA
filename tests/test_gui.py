@@ -398,7 +398,7 @@ def run():
 	R.check("FUN-22 sort dialog starts with the current choice", sd.values() == {"key": "addedAt", "descending": True, "save": False}, sd.values())
 	sd.Destroy()
 
-	# -- Liked Songs (1.5.0) -----------------------------------------------------------------------------
+	# -- Liked Songs -----------------------------------------------------------------------------
 	def likedTexts():
 		return [tree.GetItemData(c)["item"]["name"] for c in childNodes(dlg, findTop(dlg, "Liked Songs"))]
 
@@ -463,7 +463,7 @@ def run():
 		click(dlg.myPlaylistsButton)
 		pump(lambda: dlg.listKind == "myPlaylists")
 
-		# signed in before 1.5.0: no permission for Liked Songs yet
+		# older sign-in: no permission for Liked Songs yet
 		data = plugin.service.store.get("session")
 		data["scope"] = "playlist-read-private user-modify-playback-state"
 		plugin.service.store.set("session", data)
@@ -577,7 +577,7 @@ def run():
 	plugin.script_nowPlaying(None)
 	R.check("FUN-11 NVDA+Alt+A says what is paused", waitSpoken(n, lambda s: s.startswith("Paused: ")), spokenSince(n))
 
-	# -- add the song that is playing to a playlist (1.4.0) ------------------------------------------
+	# -- add the song that is playing to a playlist ------------------------------------------
 	current = dict(MOCK.player["item"])
 	target = [p for p in MOCK.playlists if p["id"] == "p0000003"][0]
 	original = mainDialog.wx.SingleChoiceDialog

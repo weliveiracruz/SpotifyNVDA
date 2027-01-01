@@ -332,7 +332,7 @@ def songRemoved(song, playlist):
 	return _("{song} removed from {playlist}").format(song=song, playlist=playlist)
 
 
-# 1.4.0
+# Add the current song to a playlist
 
 def cannotAddCurrent():
 	# Translators: spoken when what is playing cannot be added to a playlist (for example a local file).
@@ -344,7 +344,7 @@ def noOwnPlaylist():
 	return _("You have no playlist of your own yet. Press NVDA+Alt+P and choose New playlist.")
 
 
-# 1.5.0
+# Liked Songs
 
 def likedSongs():
 	# Translators: the songs saved by the user, as the Spotify app calls them in this language.

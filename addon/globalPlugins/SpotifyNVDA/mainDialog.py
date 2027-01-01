@@ -663,8 +663,8 @@ class SpotifyDialog(wx.Dialog):
 		return bool(playlist and playlist.get("liked")) and not self.service.session.canUseLibrary
 
 	def offerLibraryPermission(self):
-		"""Liked Songs with a sign-in made before 1.5.0: signs in again to get the
-		permission. The current session stays in use if the user gives up."""
+		"""Liked Songs with an older sign-in, without the permission: signs in again
+		to get it. The current session stays in use if the user gives up."""
 		if not self._alive() or self._signInCancel is not None:
 			return
 		if gui.messageBox(messages.askLibraryPermission(), messages.likedSongs(), wx.YES_NO | wx.ICON_QUESTION, self) == wx.YES:

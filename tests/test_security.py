@@ -176,7 +176,7 @@ def run():
 	q = [r for r in MOCK.requests if r["path"] == "/v1/search"][-1]["query"]
 	R.check("SEG-08 search text cannot change the query", q["type"] == "track" and q["limit"] == "10" and q["q"] == "a&type=playlist&limit=50 #?/", q)
 
-	# the song of the NVDA+Alt+L command also comes from the network (1.4.0)
+	# the song of the NVDA+Alt+L command also comes from the network
 	MOCK.activate("dev-computer")
 	MOCK.player = {"device_id": "dev-computer", "item": {"uri": "spotify:track:x/../y", "name": "x"}, "context": None, "is_playing": True, "progress_ms": 0}
 	before = len(MOCK.requests)

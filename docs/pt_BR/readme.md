@@ -50,7 +50,7 @@ O Spotify só mostra as músicas das playlists que são suas ou em que você col
 
 **Músicas Curtidas** aparece em primeiro lugar nas suas playlists e ao adicionar uma música (NVDA+Alt+L ou Adicionar à playlist…). Você pode abrir, tocar, ordenar, buscar, adicionar e remover músicas. O Spotify não a trata como playlist: ela não pode ser excluída nem ter a ordem gravada, e tocar envia até 100 músicas por vez, a partir da escolhida. São mostradas até 10.000 músicas.
 
-Se você entrou na conta antes da versão 1.5.0, o complemento pede uma nova permissão do Spotify na primeira vez que você abrir as Músicas Curtidas. Todo o resto funciona sem ela.
+Se você entrou na conta antes de o complemento ter as Músicas Curtidas, ele pede uma nova permissão do Spotify na primeira vez que você abrir as Músicas Curtidas. Todo o resto funciona sem ela.
 
 ## Atalhos
 

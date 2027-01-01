@@ -33,7 +33,7 @@ The results are a tree: Right Arrow opens a playlist and shows all its songs (up
 
 **Liked Songs** comes first in your playlists and when you add a song (NVDA+Alt+L or Add to playlist…). You can open, play, sort and search it, and add or remove songs. Spotify does not treat it as a playlist, so it cannot be deleted or have its order saved, and playing it sends up to 100 songs at a time, from the one you choose. It shows up to 10,000 songs.
 
-If you signed in before version 1.5.0, the add-on asks for a new Spotify permission the first time you open Liked Songs. Everything else works without it.
+If you signed in before the add-on had Liked Songs, it asks for a new Spotify permission the first time you open Liked Songs. Everything else works without it.
 
 ## Shortcuts
 

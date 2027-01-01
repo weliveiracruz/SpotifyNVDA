@@ -23,7 +23,7 @@ from .errors import SpotifyError
 
 AUTHORIZE_URL = "https://accounts.spotify.com/authorize"
 TOKEN_URL = "https://accounts.spotify.com/api/token"  # nosec B105 - public address, not a secret
-#: Liked Songs: read them, add and remove songs (1.5.0).
+#: Liked Songs: read them, add and remove songs.
 LIBRARY_SCOPES = ("user-library-read", "user-library-modify")
 #: Only what the add-on uses (RS-13).
 SCOPES = (
@@ -345,7 +345,7 @@ class Session:
 
 	@property
 	def canUseLibrary(self):
-		"""False for a sign-in made before 1.5.0: it has no permission for Liked Songs."""
+		"""False for a sign-in made before the add-on asked for LIBRARY_SCOPES."""
 		data = self._data()
 		return bool(data) and set(LIBRARY_SCOPES) <= set(str(data.get("scope") or "").split())
 
