@@ -55,7 +55,7 @@ def run():
 	R.check("ACE-17 add-on summary, description and changelog in pt_BR", all(man.get(k) for k in ("summary", "description", "changelog")))
 	with open(os.path.join(ROOT, "docs", "pt_BR", "readme.md"), encoding="utf-8") as f:
 		doc = f.read()
-	R.check("ACE-17 pt_BR documentation lists every shortcut", all(k in doc for k in ("NVDA+Alt+P", "NVDA+Alt+Espaço", "NVDA+Alt+Seta para a direita", "NVDA+Alt+Seta para a esquerda", "NVDA+Alt+Seta para cima", "NVDA+Alt+Seta para baixo", "NVDA+Alt+A", "NVDA+Alt+U")))
+	R.check("ACE-17 pt_BR documentation lists every shortcut", all(k in doc for k in ("NVDA+Alt+P", "NVDA+Alt+Espaço", "NVDA+Alt+Seta para a direita", "NVDA+Alt+Seta para a esquerda", "NVDA+Alt+Seta para cima", "NVDA+Alt+Seta para baixo", "NVDA+Alt+A", "NVDA+Alt+L", "NVDA+Alt+U")))
 
 
 if __name__ == "__main__":

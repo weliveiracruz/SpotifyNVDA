@@ -64,6 +64,8 @@ class SpotifyService:
 		if timeout:
 			kwargs["timeout"] = timeout
 		self.session.signIn(clientId, port, openBrowser, **kwargs)
+		# It may be another account.
+		self.library.forget()
 		try:
 			me = self.client.me()
 		except SpotifyError as e:

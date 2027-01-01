@@ -101,6 +101,10 @@ class SpotifyMock:
 				"context": {"uri": "spotify:playlist:p0000001", "type": "playlist"},
 			}]
 			self.launches = 0
+			#: Liked Songs, newest first, as GET /me/tracks sends them (song in "track").
+			self.liked = [{"added_at": "2026-05-0%dT10:00:00Z" % (9 - k), "track": TRACKS[i]} for k, i in enumerate((5, 1, 2))]
+			#: Permissions the user gave in the last sign-in.
+			self.grantedScopes = set()
 			self.reorders = []
 			self.removed = []
 			#: Fails one page of the songs of a playlist with 429 (offset, Retry-After).
@@ -263,6 +267,7 @@ class Handler(BaseHTTPRequestHandler):
 				verifier = form.get("code_verifier", "")
 				if b64url(hashlib.sha256(verifier.encode("ascii")).digest()) != info["challenge"]:
 					return self._send(400, {"error": "invalid_grant", "error_description": "code_verifier was incorrect"})
+				MOCK.grantedScopes = set(info["scope"].split())
 				return self._send(200, {
 					"access_token": MOCK.newAccess(),
 					"token_type": "Bearer",
@@ -370,6 +375,25 @@ class Handler(BaseHTTPRequestHandler):
 				entries[before:before] = moving
 				M.reorders.append((pid, int(body["range_start"]), int(body["insert_before"]), body.get("snapshot_id")))
 				return self._send(200, {"snapshot_id": "snap-%d" % len(M.reorders)})
+			if path == "/me/tracks" and method == "GET":
+				if "user-library-read" not in M.grantedScopes:
+					return self._send(403, {"error": {"status": 403, "message": "Insufficient client scope"}})
+				limit = int(query.get("limit", 20))
+				offset = int(query.get("offset", 0))
+				if limit > 50:
+					return self._send(400, {"error": {"status": 400, "message": "Invalid limit"}})
+				nxt = "next" if offset + limit < len(M.liked) else None
+				return self._send(200, {"items": M.liked[offset:offset + limit], "next": nxt, "total": len(M.liked)})
+			if path == "/me/library" and "spotify:track:" in query.get("uris", ""):
+				if "user-library-modify" not in M.grantedScopes:
+					return self._send(403, {"error": {"status": 403, "message": "Insufficient client scope"}})
+				for uri in query["uris"].split(","):
+					saved = [e for e in M.liked if e["track"]["uri"] == uri]
+					if method == "DELETE":
+						M.liked = [e for e in M.liked if e not in saved]
+					elif not saved:
+						M.liked.insert(0, {"added_at": "2026-06-01T10:00:00Z", "track": _trackById(uri.split(":")[-1])})
+				return self._send(200)
 			if path == "/me/library" and method == "DELETE":
 				uris = [u for u in query.get("uris", "").split(",") if u]
 				if not uris or len(uris) > 40:

@@ -23,6 +23,8 @@ from .errors import SpotifyError
 
 AUTHORIZE_URL = "https://accounts.spotify.com/authorize"
 TOKEN_URL = "https://accounts.spotify.com/api/token"  # nosec B105 - public address, not a secret
+#: Liked Songs: read them, add and remove songs.
+LIBRARY_SCOPES = ("user-library-read", "user-library-modify")
 #: Only what the add-on uses (RS-13).
 SCOPES = (
 	"user-read-private",
@@ -34,7 +36,7 @@ SCOPES = (
 	"user-modify-playback-state",
 	"user-read-currently-playing",
 	"user-read-recently-played",
-)
+) + LIBRARY_SCOPES
 DEFAULT_PORT = 8898
 CALLBACK_PATH = "/callback"
 SIGN_IN_TIMEOUT = 300
@@ -340,6 +342,12 @@ class Session:
 	def user(self):
 		data = self._data()
 		return dict(data.get("user") or {}) if data else {}
+
+	@property
+	def canUseLibrary(self):
+		"""False for a sign-in made before the add-on asked for LIBRARY_SCOPES."""
+		data = self._data()
+		return bool(data) and set(LIBRARY_SCOPES) <= set(str(data.get("scope") or "").split())
 
 	def setUser(self, user):
 		with self._lock:

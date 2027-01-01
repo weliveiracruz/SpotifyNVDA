@@ -28,6 +28,8 @@ KINDS = frozenset((
 	"tooLarge",
 	"nothingToResume",
 	"tooManyChanges",
+	"libraryScope",
+	"noSongs",
 ))
 
 

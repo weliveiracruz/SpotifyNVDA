@@ -46,6 +46,12 @@ Você continua conectado nas próximas vezes que abrir o NVDA, inclusive depois 
 
 O Spotify só mostra as músicas das playlists que são suas ou em que você colabora. Nas playlists de outras pessoas que você segue, a árvore avisa isso em vez de mostrar as músicas; elas continuam podendo ser tocadas inteiras.
 
+## Músicas Curtidas
+
+**Músicas Curtidas** aparece em primeiro lugar nas suas playlists e ao adicionar uma música (NVDA+Alt+L ou Adicionar à playlist…). Você pode abrir, tocar, ordenar, buscar, adicionar e remover músicas. O Spotify não a trata como playlist: ela não pode ser excluída nem ter a ordem gravada, e tocar envia até 100 músicas por vez, a partir da escolhida. São mostradas até 10.000 músicas.
+
+Se você entrou na conta antes de o complemento ter as Músicas Curtidas, ele pede uma nova permissão do Spotify na primeira vez que você abrir as Músicas Curtidas. Todo o resto funciona sem ela.
+
 ## Atalhos
 
 | Atalho | Ação |
@@ -57,6 +63,7 @@ O Spotify só mostra as músicas das playlists que são suas ou em que você col
 | NVDA+Alt+Seta para cima | Aumentar o volume |
 | NVDA+Alt+Seta para baixo | Abaixar o volume |
 | NVDA+Alt+A | Dizer o que está tocando |
+| NVDA+Alt+L | Adicionar a música que está tocando a uma das suas playlists ou às Músicas Curtidas |
 | NVDA+Alt+U | Continuar a última música |
 
 Todos podem ser mudados em NVDA, Preferências, Definir comandos, categoria Spotify. Lá também existe o comando "Sair da conta", sem atalho definido.

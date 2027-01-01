@@ -14,6 +14,7 @@ import wx
 from gui import guiHelper
 
 from . import library, messages
+from .api import isSongUri
 from .auth import isValidClientId
 from .errors import SpotifyError
 from .library import SORT_KEYS
@@ -128,6 +129,45 @@ class SortDialog(wx.Dialog):
 			"descending": self.directionChoice.GetSelection() == 1,
 			"save": bool(self.saveCheck and self.saveCheck.GetValue()),
 		}
+
+
+def ownPlaylists(playlists, userId):
+	"""The playlists the user can add songs to."""
+	return [p for p in (playlists or []) if not userId or p.get("ownerId") == userId]
+
+
+def likedItem(session):
+	"""Liked Songs as a branch of the tree. Spotify does not list it with the playlists."""
+	user = session.user
+	return {
+		"kind": "playlist",
+		"liked": True,
+		"id": library.LIKED_ID,
+		"uri": "",
+		"name": messages.likedSongs(),
+		"owner": user.get("name") or "",
+		"ownerId": user.get("id") or "",
+		"collaborative": False,
+		"total": None,
+	}
+
+
+def addTargets(session, playlists, item):
+	"""Where a song can be added: Liked Songs (songs only, not episodes) and the user's own playlists."""
+	own = ownPlaylists(playlists, session.user.get("id"))
+	return [likedItem(session)] + own if isSongUri(item.get("uri")) else own
+
+
+def playlistChooser(parent, item, playlists):
+	"""The dialog that chooses the playlist for a song."""
+	return wx.SingleChoiceDialog(
+		parent,
+		# Translators: message of the dialog that chooses a playlist.
+		_("Choose the playlist for {song}").format(song=messages.trackText(item)),
+		# Translators: title of the dialog that chooses a playlist.
+		_("Add to playlist"),
+		[p["name"] for p in playlists],
+	)
 
 
 class SpotifyDialog(wx.Dialog):
@@ -291,8 +331,9 @@ class SpotifyDialog(wx.Dialog):
 		else:
 			# Translators: button that opens the Spotify login page.
 			self.signInButton.SetLabel(_("Sign &in with Spotify"))
-		self.signInButton.Show(not signedIn)
-		self.signOutButton.Show(signedIn)
+		# Also while signed in: allowing Liked Songs signs in again and can be cancelled.
+		self.signInButton.Show(signingIn or not signedIn)
+		self.signOutButton.Show(signedIn and not signingIn)
 		for ctrl in (self.searchEdit, self.kindChoice, self.searchButton, self.resultsTree, self.myPlaylistsButton, self.newPlaylistButton, self.playButton):
 			ctrl.Enable(signedIn)
 		if not signedIn:
@@ -364,7 +405,7 @@ class SpotifyDialog(wx.Dialog):
 		inPlaylist = data.get("playlist") if kind == "track" else None
 		self.removeButton.Enable(bool(signedIn and playableTrack and inPlaylist and self._isMine(inPlaylist)))
 		self.sortButton.Enable(signedIn and self.playlistOf(node) is not None)
-		self.deleteButton.Enable(signedIn and kind == "playlist")
+		self.deleteButton.Enable(bool(signedIn and kind == "playlist" and not item.get("liked")))
 
 	def focusFirst(self):
 		if not self.service.signedIn:
@@ -540,6 +581,10 @@ class SpotifyDialog(wx.Dialog):
 		node = evt.GetItem()
 		data = self.resultsTree.GetItemData(node)
 		if data and data.get("node") == "playlist" and not data.get("loaded"):
+			if self._needsPermission(data["item"]):
+				evt.Veto()
+				wx.CallAfter(self.offerLibraryPermission)
+				return
 			self.loadPlaylistNode(node)
 		evt.Skip()
 
@@ -606,13 +651,26 @@ class SpotifyDialog(wx.Dialog):
 			self.Raise()
 			if error is not None:
 				self.plugin.speak(messages.errorMessage(error))
-				self.signInButton.SetFocus()
+				self.focusFirst()
 				return
 			self.plugin.speak(messages.signedInText(user))
 			self.searchEdit.SetFocus()
 			self.loadMyPlaylists(announce=False)
 
 		self.plugin.runInBackground(signIn, done, exclusive=True)
+
+	def _needsPermission(self, playlist):
+		return bool(playlist and playlist.get("liked")) and not self.service.session.canUseLibrary
+
+	def offerLibraryPermission(self):
+		"""Liked Songs with an older sign-in, without the permission: signs in again
+		to get it. The current session stays in use if the user gives up."""
+		if not self._alive() or self._signInCancel is not None:
+			return
+		if gui.messageBox(messages.askLibraryPermission(), messages.likedSongs(), wx.YES_NO | wx.ICON_QUESTION, self) == wx.YES:
+			self.onSignIn(None)
+		else:
+			self.resultsTree.SetFocus()
 
 	def onSignOut(self, evt):
 		if not self.plugin.confirmSignOut(self):
@@ -634,7 +692,7 @@ class SpotifyDialog(wx.Dialog):
 
 		def shown(items):
 			self.myPlaylists = items
-			self.setTopItems("myPlaylists", items)
+			self.setTopItems("myPlaylists", [likedItem(self.service.session)] + items)
 			self.plugin.speak(self.resultsLabel.GetLabel().replace("&", ""))
 
 		self.run(self.service.client.myPlaylists, shown, focus=self.resultsTree)
@@ -673,7 +731,10 @@ class SpotifyDialog(wx.Dialog):
 
 		def search():
 			playlists = known if known is not None else self.service.client.myPlaylists()
-			found, _skipped = lib.search(text, self._searchablePlaylists(playlists))
+			searchable = self._searchablePlaylists(playlists)
+			if self.service.session.canUseLibrary:
+				searchable.insert(0, likedItem(self.service.session))
+			found, _skipped = lib.search(text, searchable)
 			return playlists, found
 
 		def shown(result):
@@ -717,15 +778,26 @@ class SpotifyDialog(wx.Dialog):
 		if data["node"] == "track" and not item.get("playable", True):
 			self.plugin.speak(messages.notPlayable())
 			return
-		if data["node"] == "track" and data.get("playlist"):
-			playlist = data["playlist"]
+		playlist = item if data["node"] == "playlist" else data.get("playlist")
+		if playlist and playlist.get("liked"):
+			self._playLiked(playlist, item)
+		elif data["node"] == "track" and playlist:
 			self.run(lambda: player.playInContext(playlist["uri"], item["uri"]), lambda _r: self.plugin.speak(messages.playingItemText(item)))
 		else:
 			self.run(lambda: player.playItem(item), lambda i: self.plugin.speak(messages.playingItemText(i)))
 
-	def _editablePlaylists(self):
-		userId = self.service.session.user.get("id")
-		return [p for p in (self.myPlaylists or []) if not userId or p.get("ownerId") == userId]
+	def _playLiked(self, liked, item):
+		"""Liked Songs from the chosen song (or from the first), in the order of the tree."""
+		if self._needsPermission(liked):
+			self.offerLibraryPermission()
+			return
+		lib = self.service.library
+
+		def play():
+			entries = lib.sorted(liked["id"], lib.items(liked["id"]))
+			self.service.player.playSongs(entries, item["uri"])
+
+		self.run(play, lambda _r: self.plugin.speak(messages.playingItemText(item)))
 
 	def _isMine(self, playlist):
 		userId = self.service.session.user.get("id")
@@ -739,20 +811,13 @@ class SpotifyDialog(wx.Dialog):
 
 		def choose(playlists):
 			self.myPlaylists = playlists
-			editable = self._editablePlaylists()
+			editable = addTargets(self.service.session, playlists, item)
 			if not editable:
 				# Translators: spoken when the user has no playlist of their own.
 				self.plugin.speak(_("You have no playlist of your own yet. Use New playlist."))
 				self.newPlaylistButton.SetFocus()
 				return
-			dlg = wx.SingleChoiceDialog(
-				self,
-				# Translators: message of the dialog that chooses a playlist.
-				_("Choose the playlist for {song}").format(song=messages.trackText(item)),
-				# Translators: title of the dialog that chooses a playlist.
-				_("Add to playlist"),
-				[p["name"] for p in editable],
-			)
+			dlg = playlistChooser(self, item, editable)
 			try:
 				if dlg.ShowModal() != wx.ID_OK:
 					self.resultsTree.SetFocus()
@@ -760,13 +825,16 @@ class SpotifyDialog(wx.Dialog):
 				playlist = editable[dlg.GetSelection()]
 			finally:
 				dlg.Destroy()
+			if self._needsPermission(playlist):
+				self.offerLibraryPermission()
+				return
 
 			def added(_r):
 				self.reloadPlaylist(playlist["id"])
 				self.plugin.speak(messages.addedToPlaylist(item["name"], playlist["name"]))
 
 			self.run(
-				lambda: self.service.client.addToPlaylist(playlist["id"], [item["uri"]]),
+				lambda: self.service.library.addSong(playlist["id"], item["uri"]),
 				added,
 				focus=self.resultsTree,
 			)
@@ -844,7 +912,7 @@ class SpotifyDialog(wx.Dialog):
 		playlist = data["item"]
 		lib = self.service.library
 		key, descending = lib.sortPref(playlist["id"])
-		dlg = SortDialog(self, playlist["name"], key, descending, canSave=self._isMine(playlist))
+		dlg = SortDialog(self, playlist["name"], key, descending, canSave=self._isMine(playlist) and not playlist.get("liked"))
 		try:
 			if dlg.ShowModal() != wx.ID_OK:
 				self.resultsTree.SetFocus()
@@ -881,7 +949,7 @@ class SpotifyDialog(wx.Dialog):
 
 	def onDelete(self, evt):
 		node, data = self.selectedNode()
-		if not data or data.get("node") != "playlist":
+		if not data or data.get("node") != "playlist" or data["item"].get("liked"):
 			return
 		playlist = data["item"]
 		answer = gui.messageBox(

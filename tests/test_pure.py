@@ -339,6 +339,21 @@ class Playback(Base):
 		self.assertTrue(info["isPlaying"])
 		self.assertEqual(info["device"], "MEU-PC")
 
+	def test_FUN27_currentSongCanBeAdded(self):
+		self.signedIn()
+		self.svc.player.playItem({"kind": "track", "uri": TRACKS[2]["uri"], "name": "x"})
+		track = self.svc.player.nowPlaying()["track"]
+		self.svc.client.addToPlaylist("p0000001", [track["uri"]])
+		self.assertEqual(MOCK.playlists[0]["tracks_added"], [TRACKS[2]["uri"]])
+
+	def test_FUN27_localFilePlayingHasNoTrackToAdd(self):
+		self.signedIn()
+		self.svc.player.playItem({"kind": "track", "uri": TRACKS[2]["uri"], "name": "x"})
+		MOCK.player["item"] = {"name": "x", "uri": "spotify:local:::x:120", "is_local": True}
+		info = self.svc.player.nowPlaying()
+		self.assertIsNotNone(info)
+		self.assertIsNone(info["track"])
+
 
 class Resume(Base):
 	def test_FUN10_resumePausedPlayback(self):
@@ -895,6 +910,60 @@ class BigPlaylistsAndRemove(Base):
 		with self.assertRaises(SpotifyError) as cm:
 			self.svc.client.removeFromPlaylist("p0000005", [TRACKS[0]["uri"]])
 		self.assertEqual(cm.exception.kind, "forbidden")
+
+
+class LikedSongs(Base):
+	def test_FUN28_readInOrderWithPaging(self):
+		self.signedIn()
+		MOCK.liked = [{"added_at": "2026-01-01T00:00:00Z", "track": TRACKS[i % 6]} for i in range(120)]
+		totals = []
+		entries = self.svc.library.items("liked", onTotal=totals.append)
+		self.assertEqual([e["uri"] for e in entries], [TRACKS[i % 6]["uri"] for i in range(120)])
+		self.assertEqual(totals, [120])
+		self.assertEqual(len([r for r in MOCK.requests if r["path"] == "/v1/me/tracks"]), 3)
+
+	def test_FUN28_addAndRemove(self):
+		self.signedIn()
+		lib = self.svc.library
+		lib.addSong("liked", TRACKS[0]["uri"])
+		lib.addSong("liked", TRACKS[0]["uri"])
+		self.assertEqual(lastRequest("PUT", "/v1/me/library")["query"], {"uris": TRACKS[0]["uri"]})
+		self.assertEqual(len(MOCK.liked), 4)
+		lib.removeSong("liked", lib.items("liked")[0])
+		self.assertEqual(len(lib.items("liked")), 3)
+		self.assertEqual(len(MOCK.playlists), 55)
+
+	def test_FUN28_playSongsFromOne(self):
+		self.signedIn()
+		entries = self.svc.library.items("liked")
+		self.svc.player.playSongs(entries, entries[1]["uri"])
+		body = json.loads(lastRequest("PUT", "/v1/me/player/play")["body"])
+		self.assertEqual(body, {"uris": [e["uri"] for e in entries[1:]]})
+		with self.assertRaises(SpotifyError) as cm:
+			self.svc.player.playSongs([])
+		self.assertEqual(cm.exception.kind, "noSongs")
+
+	def test_FUN28_orderIsNeverSaved(self):
+		self.signedIn()
+		with self.assertRaises(SpotifyError):
+			self.svc.library.saveOrder("liked", "name", False)
+		self.assertFalse(MOCK.reorders)
+
+	def test_FUN29_oldSessionNeedsPermission(self):
+		self.signedIn()
+		self.assertTrue(self.svc.session.canUseLibrary)
+		data = self.svc.store.get("session")
+		data["scope"] = "playlist-read-private"
+		self.svc.store.set("session", data)
+		before = len(MOCK.requests)
+		lib = self.svc.library
+		for call in (lambda: lib.items("liked"), lambda: lib.addSong("liked", TRACKS[0]["uri"])):
+			with self.assertRaises(SpotifyError) as cm:
+				call()
+			self.assertEqual(cm.exception.kind, "libraryScope")
+		self.assertEqual(len(MOCK.requests), before)
+		self.assertTrue(self.svc.signedIn)
+		self.assertEqual(len(self.svc.client.myPlaylists()), 55)
 
 
 class Helpers(unittest.TestCase):

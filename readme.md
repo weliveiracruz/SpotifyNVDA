@@ -29,6 +29,12 @@ You stay signed in the next times you start NVDA, also after updating the add-on
 
 The results are a tree: Right Arrow opens a playlist and shows all its songs (up to 10,000), Left Arrow closes it, Enter on a song plays the playlist from that song, Delete on a playlist deletes it and Delete on a song of your playlist removes it from the playlist (always after confirming). A single play button is called **Play <name>** right after you choose an item or search, and **Play/pause** otherwise (it also continues the last song when nothing is loaded). The Type box also offers **Songs in my playlists**, which searches inside your playlists ignoring accents and case. **Order songs…** sorts a playlist by title, artist, album, date added or duration and, for your own playlists, can save the new order on Spotify. Spotify only shows the songs of playlists you own or collaborate on.
 
+## Liked Songs
+
+**Liked Songs** comes first in your playlists and when you add a song (NVDA+Alt+L or Add to playlist…). You can open, play, sort and search it, and add or remove songs. Spotify does not treat it as a playlist, so it cannot be deleted or have its order saved, and playing it sends up to 100 songs at a time, from the one you choose. It shows up to 10,000 songs.
+
+If you signed in before the add-on had Liked Songs, it asks for a new Spotify permission the first time you open Liked Songs. Everything else works without it.
+
 ## Shortcuts
 
 | Shortcut | Action |
@@ -40,6 +46,7 @@ The results are a tree: Right Arrow opens a playlist and shows all its songs (up
 | NVDA+Alt+Up Arrow | Volume up |
 | NVDA+Alt+Down Arrow | Volume down |
 | NVDA+Alt+A | Say what is playing |
+| NVDA+Alt+L | Add the song that is playing to one of your playlists or to Liked Songs |
 | NVDA+Alt+U | Continue the last song |
 
 They can be changed in NVDA, Preferences, Input gestures, Spotify category, where there is also a "Sign out" command without a shortcut.

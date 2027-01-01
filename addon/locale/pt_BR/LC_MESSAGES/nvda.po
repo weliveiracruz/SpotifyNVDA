@@ -50,6 +50,38 @@ msgstr "Spotify: abaixa o volume"
 msgid "Spotify: says which song is playing"
 msgstr "Spotify: diz qual música está tocando"
 
+#: addon/globalPlugins/SpotifyNVDA/__init__.py
+msgid "Spotify: adds the song that is playing to a playlist"
+msgstr "Spotify: adiciona a música que está tocando a uma playlist"
+
+#: addon/globalPlugins/SpotifyNVDA/messages.py
+msgid "Liked Songs"
+msgstr "Músicas Curtidas"
+
+#: addon/globalPlugins/SpotifyNVDA/messages.py
+msgid "{name}, {count} songs"
+msgstr "{name}, {count} músicas"
+
+#: addon/globalPlugins/SpotifyNVDA/messages.py
+msgid "Liked Songs needs a new Spotify permission. Press NVDA+Alt+P, open Liked Songs and allow it."
+msgstr "As Músicas Curtidas precisam de uma nova permissão do Spotify. Pressione NVDA+Alt+P, abra Músicas Curtidas e autorize."
+
+#: addon/globalPlugins/SpotifyNVDA/messages.py
+msgid "There are no songs to play."
+msgstr "Não há músicas para tocar."
+
+#: addon/globalPlugins/SpotifyNVDA/messages.py
+msgid "Spotify needs your permission for SpotifyNVDA to see and change your Liked Songs. Open the Spotify page in the browser to allow it now?"
+msgstr "O Spotify precisa da sua permissão para o SpotifyNVDA ver e mudar as suas Músicas Curtidas. Abrir a página do Spotify no navegador para autorizar agora?"
+
+#: addon/globalPlugins/SpotifyNVDA/messages.py
+msgid "What is playing cannot be added to a playlist."
+msgstr "O que está tocando não pode ser adicionado a uma playlist."
+
+#: addon/globalPlugins/SpotifyNVDA/messages.py
+msgid "You have no playlist of your own yet. Press NVDA+Alt+P and choose New playlist."
+msgstr "Você ainda não tem uma playlist sua. Pressione NVDA+Alt+P e escolha Nova playlist."
+
 #: addon/globalPlugins/SpotifyNVDA/__init__.py:289
 msgid "Spotify: continues the last song played on your account"
 msgstr "Spotify: continua a última música tocada na sua conta"

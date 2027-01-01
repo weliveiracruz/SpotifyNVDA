@@ -26,6 +26,8 @@ Permitir que a pessoa que usa o NVDA conecte a sua conta do Spotify e ouça mús
 | RF-13 | Ver as músicas de cada playlist (1.2.0; completo na 1.3.0) | Resultados em árvore: cada playlist é um ramo que, ao abrir, lê `GET /v1/playlists/{id}/items` em páginas de 50 até o fim (máximo de 10.000, o limite do Spotify), com cache; anuncia e mostra o número real; espera quando o Spotify pede (429 até 30 s); Enter em uma música toca a playlist com `offset` nela |
 | RF-17 | Um só botão de tocar (1.3.0) | "Tocar <nome>" quando o usuário acabou de escolher um item na árvore ou fez uma busca; senão "Tocar/pausar" (pausa, retoma ou continua a última música). Substitui Tocar, Continuar última música e Tocar ou pausar |
 | RF-18 | Remover música da playlist (1.3.0) | `DELETE /v1/playlists/{id}/items` com `{"items": [{"uri": …}]}` (alternativa `/tracks`), com confirmação; o Spotify remove todas as cópias da música, e a confirmação avisa quando há mais de uma |
+| RF-19 | Adicionar a música que está tocando a uma playlist | NVDA+Alt+L: lê `GET /v1/me/player` e as playlists, pergunta a playlist (só as próprias) e usa `POST /v1/playlists/{id}/items`; não precisa da janela Spotify |
+| RF-20 | Músicas Curtidas | Ramo próprio no topo das playlists: `GET /v1/me/tracks`, `PUT` e `DELETE /v1/me/library?uris=`; toca com `uris` (até 100), porque a Web API não documenta um contexto para ela; sem excluir nem gravar ordem. Sessão anterior, sem a permissão: continua valendo, e a permissão é pedida ao usar |
 | RF-14 | Buscar músicas dentro das playlists (1.2.0) | Tipo "Músicas nas minhas playlists": lê as playlists do usuário (próprias ou colaborativas) e filtra por nome, artista e álbum sem diferenciar acentos e maiúsculas |
 | RF-15 | Ordenar cada playlist (1.2.0) | Por ordem da playlist, título, artista, álbum, data em que foi adicionada ou duração, crescente ou decrescente; preferência guardada por playlist. Opcional: gravar no Spotify com `PUT /v1/playlists/{id}/items` (`range_start`/`insert_before`), uma música por vez, com `snapshot_id` encadeado |
 | RF-16 | Excluir playlist (1.2.0) | `DELETE /v1/me/library?uris=spotify:playlist:{id}` (alternativa `DELETE /playlists/{id}/followers`), com confirmação |
@@ -70,7 +72,7 @@ Permitir que a pessoa que usa o NVDA conecte a sua conta do Spotify e ouça mús
 | RS-10 | Nenhum `eval`, `exec`, `pickle`, `subprocess` ou shell; navegador aberto só com endereços HTTPS fixos do Spotify |
 | RS-11 | Complemento desligado nas telas seguras (logon, controle de conta) |
 | RS-12 | Sair da conta e desinstalar apagam tokens e dados pessoais; atualizar mantém |
-| RS-13 | Só os escopos OAuth necessários são pedidos |
+| RS-13 | Só os escopos OAuth necessários são pedidos (`user-library-read` e `user-library-modify` só para as Músicas Curtidas) |
 
 ### 2.4 Restrições
 
@@ -191,6 +193,7 @@ Verificados contra os comandos do NVDA 2026.1 (NVDA+Alt+C, M, R, S, T, Home, End
 | Aumentar o volume | NVDA+Alt+Seta para cima |
 | Abaixar o volume | NVDA+Alt+Seta para baixo |
 | Anunciar o que está tocando | NVDA+Alt+A |
+| Adicionar a música que está tocando a uma playlist | NVDA+Alt+L |
 | Continuar a última música | NVDA+Alt+U |
 | Sair da conta | sem atalho (pode ser definido em Definir comandos) |
 
