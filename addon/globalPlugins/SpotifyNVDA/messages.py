@@ -67,6 +67,12 @@ def errorMessage(err):
 	if kind == "tooManyChanges":
 		# Translators: spoken when a new order would need too many changes on Spotify.
 		return _("This playlist is too big to save the new order on Spotify. The order was kept only in this window.")
+	if kind == "libraryScope":
+		# Translators: spoken when the current sign-in has no permission for Liked Songs.
+		return _("Liked Songs needs a new Spotify permission. Press NVDA+Alt+P, open Liked Songs and allow it.")
+	if kind == "noSongs":
+		# Translators: spoken when there is no song to play in the list.
+		return _("There are no songs to play.")
 	if kind == "tooLarge":
 		# Translators: spoken when Spotify sends an answer that is too big.
 		return _("Spotify sent an answer that is too big.")
@@ -85,6 +91,11 @@ def trackText(track):
 
 def itemText(item):
 	"""Text of a line of the results list."""
+	if item.get("liked"):
+		if item.get("total") is None:
+			return item["name"]
+		# Translators: Liked Songs in the results list. {count} is the number of songs.
+		return _("{name}, {count} songs").format(name=item["name"], count=item["total"])
 	if item.get("kind") == "playlist":
 		if item.get("total") is not None:
 			# Translators: a playlist in the results list. {count} is the number of songs.
@@ -319,3 +330,27 @@ def confirmRemoveSong(song, playlist, copies):
 def songRemoved(song, playlist):
 	# Translators: spoken after removing a song from a playlist.
 	return _("{song} removed from {playlist}").format(song=song, playlist=playlist)
+
+
+# 1.4.0
+
+def cannotAddCurrent():
+	# Translators: spoken when what is playing cannot be added to a playlist (for example a local file).
+	return _("What is playing cannot be added to a playlist.")
+
+
+def noOwnPlaylist():
+	# Translators: spoken by the command that adds the current song when the user has no playlist of their own.
+	return _("You have no playlist of your own yet. Press NVDA+Alt+P and choose New playlist.")
+
+
+# 1.5.0
+
+def likedSongs():
+	# Translators: the songs saved by the user, as the Spotify app calls them in this language.
+	return _("Liked Songs")
+
+
+def askLibraryPermission():
+	# Translators: question when the current sign-in has no permission for Liked Songs.
+	return _("Spotify needs your permission for SpotifyNVDA to see and change your Liked Songs. Open the Spotify page in the browser to allow it now?")

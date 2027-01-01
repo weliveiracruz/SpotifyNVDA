@@ -168,6 +168,16 @@ class Player:
 		deviceId = self._activeOrAnyDevice()
 		self.client.play(deviceId, contextUri=contextUri, offsetUri=trackUri)
 
+	def playSongs(self, entries, firstUri=None):
+		"""Plays a list of songs starting at firstUri (for Liked Songs, which Spotify
+		does not play as a playlist). The client sends at most 100 songs."""
+		uris = [e["uri"] for e in entries if e.get("playable", True) and e.get("uri")]
+		if firstUri in uris:
+			uris = uris[uris.index(firstUri):]
+		if not uris:
+			raise SpotifyError("noSongs")
+		self.client.play(self._activeOrAnyDevice(), uris=uris)
+
 	def _activeOrAnyDevice(self):
 		deviceId, _active = self.ensureDevice()
 		return deviceId

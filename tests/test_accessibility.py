@@ -170,7 +170,8 @@ def checkWindow(name, win, expectMnemonicOnButtons=True):
 		for c in ctrls:
 			got = msaaName(c)
 			expected = plain(structuralName(c))
-			if not got or plain(got) != expected:
+			# MSAA already gives the name without the Alt mark: a "&" left in it is real text.
+			if not got or got.rstrip(":").strip() != expected:
 				wrong.append((type(c).__name__, expected, got))
 		R.check("ACE-01 names read through MSAA (what NVDA says): %s" % name, not wrong, wrong)
 	return ctrls
@@ -246,13 +247,17 @@ def run():
 	dlg = signInThroughWindow(plugin)
 	pump(lambda: lastFocus() is dlg.resultsTree, 3)
 	R.check("ACE-06 after signing in the focus goes to the playlists", lastFocus() is dlg.resultsTree, lastFocus())
+	tree = dlg.resultsTree
+	R.check("ACE-21 Delete playlist out of the tab order on Liked Songs", tree.GetItemData(tree.GetSelection())["item"].get("liked") and dlg.deleteButton not in focusables(dlg))
+	R.check("ACE-21 Liked Songs has its translated name", tree.GetItemText(tree.GetSelection()) == plain_text("Liked Songs"), tree.GetItemText(tree.GetSelection()))
+	dlg.select(findTop(dlg, "Playlist 1 "))
 	ctrls = checkWindow("Spotify window, signed in", dlg)
 	expected = [dlg.statusEdit, dlg.signOutButton, dlg.searchEdit, dlg.kindChoice, dlg.searchButton, dlg.resultsTree, dlg.playButton, dlg.myPlaylistsButton, dlg.newPlaylistButton, dlg.sortButton, dlg.deleteButton, dlg.closeButton]
 	R.check("ACE-03 tab order: status, sign out, search, type, search, results, actions, close", ctrls == expected, [plain(structuralName(c)) for c in ctrls])
 	R.check("ACE-04 Add to playlist out of the tab order for playlists (disabled)", dlg.addButton not in ctrls)
-	R.check("ACE-14 list name says what it shows and how many", plain(structuralName(dlg.resultsTree)).endswith("(55)"), structuralName(dlg.resultsTree))
+	R.check("ACE-14 list name says what it shows and how many", plain(structuralName(dlg.resultsTree)).endswith("(56)"), structuralName(dlg.resultsTree))
 	if msaaName(dlg.resultsTree) is not None:
-		R.check("ACE-14 list name read through MSAA updates with the content", plain(msaaName(dlg.resultsTree)).endswith("(55)"), msaaName(dlg.resultsTree))
+		R.check("ACE-14 list name read through MSAA updates with the content", plain(msaaName(dlg.resultsTree)).endswith("(56)"), msaaName(dlg.resultsTree))
 		tree = dlg.resultsTree
 		p3 = findTop(dlg, "Playlist 3 ")
 		tree.SelectItem(p3)
@@ -330,6 +335,14 @@ def run():
 	R.check("ACE-04 Save on Spotify absent for someone else's playlist", sd.saveCheck is None and len(ctrls) == 4)
 	sd.Destroy()
 
+	# choice of the playlist (Add to playlist and NVDA+Alt+L)
+	song = {"name": "Evidências", "artists": "Chitãozinho & Xororó"}
+	chooser = mainDialog.playlistChooser(dlg, song, [{"name": "Playlist 1"}, {"name": "Playlist 2"}])
+	ctrls = checkWindow("Choose the playlist", chooser, expectMnemonicOnButtons=False)
+	R.check("ACE-20 choice of the playlist: list, OK, Cancel", isinstance(ctrls[0], wx.ListBox) and [c.GetId() for c in ctrls[1:]] == [wx.ID_OK, wx.ID_CANCEL], ctrls)
+	R.check("ACE-20 the list name says which song will be added", "Chitãozinho & Xororó" in plain(structuralName(ctrls[0])), structuralName(ctrls[0]))
+	chooser.Destroy()
+
 	# settings panel
 	frame = wx.Frame(None, title="NVDA settings")
 	panel = settingsPanel.SpotifySettingsPanel(frame)
@@ -354,7 +367,7 @@ def run():
 	for s in scripts:
 		for g in s.gestures:
 			ours[_normalGesture(g)] = s.__name__
-	R.check("ACE-09 eight commands have a default shortcut", len(ours) == 8, ours)
+	R.check("ACE-09 nine commands have a default shortcut", len(ours) == 9, ours)
 	defaults, scanned = defaultNvdaGestures()
 	normalDefaults = {_normalGesture(g) for g in defaults}
 	clash = sorted(g for g in ours if g in normalDefaults)

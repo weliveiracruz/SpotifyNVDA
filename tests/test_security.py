@@ -176,6 +176,18 @@ def run():
 	q = [r for r in MOCK.requests if r["path"] == "/v1/search"][-1]["query"]
 	R.check("SEG-08 search text cannot change the query", q["type"] == "track" and q["limit"] == "10" and q["q"] == "a&type=playlist&limit=50 #?/", q)
 
+	# the song of the NVDA+Alt+L command also comes from the network (1.4.0)
+	MOCK.activate("dev-computer")
+	MOCK.player = {"device_id": "dev-computer", "item": {"uri": "spotify:track:x/../y", "name": "x"}, "context": None, "is_playing": True, "progress_ms": 0}
+	before = len(MOCK.requests)
+	n = len(nvda_stubs.spoken())
+	plugin.script_addCurrentToPlaylist(None)
+	pump(lambda: len(nvda_stubs.spoken()) >= n + 2)
+	after = MOCK.requests[before:]
+	R.check("SEG-08 a bad URI in what is playing is never added to a playlist", any(r["path"] == "/v1/me/player" for r in after) and not any(r["method"] != "GET" for r in after) and nvda_stubs.spoken()[-1] == "What is playing cannot be added to a playlist.", nvda_stubs.spoken()[n:])
+	MOCK.player = None
+	MOCK.activate("none")
+
 	# -- SEG-09 OAuth -------------------------------------------------------------------------
 	browser = mock_spotify.FakeBrowser(BASE)
 	svc = _helpers.makeService(core)
@@ -265,7 +277,7 @@ def run():
 	R.check("SEG-12 real uninstall deletes the session", not os.path.exists(cred))
 
 	# -- SEG-13 scopes --------------------------------------------------------------------------
-	expected = {"user-read-private", "playlist-read-private", "playlist-read-collaborative", "playlist-modify-private", "playlist-modify-public", "user-read-playback-state", "user-modify-playback-state", "user-read-currently-playing", "user-read-recently-played"}
+	expected = {"user-read-private", "playlist-read-private", "playlist-read-collaborative", "playlist-modify-private", "playlist-modify-public", "user-read-playback-state", "user-modify-playback-state", "user-read-currently-playing", "user-read-recently-played", "user-library-read", "user-library-modify"}
 	R.check("SEG-13 only the scopes the add-on uses", set(core.auth.SCOPES) == expected, core.auth.SCOPES)
 
 	# -- SEG-14 browser addresses ------------------------------------------------------------------
@@ -303,16 +315,18 @@ def run():
 		lambda: client.reorder("p1?x=1", 0, 1),
 		lambda: client.removeFromPlaylist("p0000001/../x", ["spotify:track:t0000001"]),
 		lambda: client.removeFromPlaylist("p0000001", ["spotify:track:t1/../../x", "https://evil/x"]),
+		lambda: client.unlikeSong("spotify:track:t1,spotify:playlist:p0000001"),
+		lambda: client.likeSong("spotify:playlist:p0000001"),
 	):
 		try:
 			call()
 		except SpotifyError as e:
 			refused += e.kind == "badRequest"
-	R.check("SEG-20 playlist IDs and song URIs checked before deleting, reading, reordering or removing", refused == 6 and len(MOCK.requests) == before, refused)
+	R.check("SEG-20 playlist IDs and song URIs checked before deleting, reading, reordering or removing", refused == 8 and len(MOCK.requests) == before, refused)
 	dialogSource = sources[os.path.join("addon", "globalPlugins", "SpotifyNVDA", "mainDialog.py")]
 	R.check("SEG-20 deleting a playlist and saving an order always ask first", dialogSource.count("wx.YES_NO | wx.NO_DEFAULT") >= 3 and "confirmRemoveSong" in dialogSource and "confirmDelete" in dialogSource and "confirmSaveOrder" in dialogSource)
 	R.check("SEG-20 saving an order never removes songs (only moves)", "range_start" in sources[os.path.join("addon", "globalPlugins", "SpotifyNVDA", "api.py")] and '"uris"' not in sources[os.path.join("addon", "globalPlugins", "SpotifyNVDA", "library.py")])
-	R.check("SEG-13 no new OAuth scope for deleting or sorting", len(core.auth.SCOPES) == 9)
+	R.check("SEG-13 eleven OAuth scopes: only Liked Songs added new ones", len(core.auth.SCOPES) == 11)
 
 	# -- SEG-15 secure screens -------------------------------------------------------------------
 	import globalPluginHandler

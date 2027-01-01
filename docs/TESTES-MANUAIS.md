@@ -22,6 +22,9 @@ Anote o resultado (OK ou o problema) em `reports/RELATORIO-TESTES-<versão>.md`.
 | MAN-24 | Remover uma música de uma playlist de teste (botão e tecla Delete) | Pede confirmação; a música some da árvore e do aplicativo do Spotify |
 | MAN-25 | Escolher uma música com as setas e ir ao botão com Tab | NVDA lê "Tocar <nome da música>"; ao pressionar, ela toca |
 | MAN-26 | Fechar o Spotify, abrir a janela e pressionar Tocar/pausar | Continua a última música |
+| MAN-27 | Com uma música tocando e o foco em outro programa, NVDA+Alt+L; escolher uma playlist de teste e Enter | NVDA lê a escolha da playlist com o nome da música e depois "… adicionada a …"; a música aparece no aplicativo do Spotify; o foco volta ao programa |
+| MAN-28 | Atualizar estando conectado e abrir Músicas Curtidas com a Seta para a direita | Pergunta pela permissão; Sim abre o navegador; depois as músicas aparecem, na ordem do aplicativo do Spotify |
+| MAN-29 | Enter em uma música curtida; adicionar e remover uma música das Músicas Curtidas | Toca a partir dela e segue para a próxima; a mudança aparece no aplicativo do Spotify |
 | MAN-06 | NVDA+Alt+Espaço duas vezes | "Pausado", depois "Tocando", com o som parando e voltando |
 | MAN-07 | NVDA+Alt+Setas para a direita e esquerda | Música muda e o nome é falado |
 | MAN-08 | NVDA+Alt+Setas para cima e para baixo | Volume muda e é falado |

@@ -89,6 +89,9 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 		config.conf.spec[CONFIG_SECTION] = CONFIG_SPEC
 		self.service = SpotifyService(globalVars.appArgs.configPath, launchApp=self._launchApp)
 		self.worker = Worker()
+		#: True from the shortcut that adds the current song until a playlist is chosen.
+		self._addingCurrent = False
+		self._chooser = None
 		from .settingsPanel import SpotifySettingsPanel
 
 		SpotifySettingsPanel.plugin = self
@@ -111,6 +114,8 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 	def terminate(self):
 		from .mainDialog import SpotifyDialog
 
+		if self._chooser is not None:
+			self._chooser.EndModal(wx.ID_CANCEL)
 		try:
 			SpotifyDialog.closeInstance()
 		except Exception:
@@ -226,6 +231,73 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 		step = int(self.getConfig("volumeStep"))
 		self.command(lambda: self.service.player.changeVolume(step if up else -step), messages.volumeText)
 
+	def addCurrentToPlaylist(self):
+		"""Asks for a playlist and adds the song that is playing (or paused) to it.
+		Works without the Spotify window. Runs on the main thread."""
+		if self._addingCurrent:
+			# Pressed again: back to the choice that is already open, if any.
+			if self._chooser is not None:
+				self._chooser.Raise()
+			return
+		if not self.service.signedIn:
+			self.speak(messages.errorMessage(SpotifyError("notSignedIn")))
+			return
+		self._addingCurrent = True
+		self.speak(messages.loading())
+
+		def read():
+			info = self.service.player.nowPlaying()
+			playlists = self.service.client.myPlaylists() if info and info["track"] else None
+			return info, playlists
+
+		def loaded(result, error):
+			try:
+				if error is not None:
+					self.speak(messages.errorMessage(error))
+				else:
+					self._choosePlaylistFor(*result)
+			finally:
+				self._addingCurrent = False
+
+		self.runInBackground(read, loaded)
+
+	def _choosePlaylistFor(self, info, playlists):
+		from .mainDialog import SpotifyDialog, addTargets, playlistChooser
+
+		if not info:
+			self.speak(messages.nowPlayingText(None))
+			return
+		track = info["track"]
+		if not track:
+			self.speak(messages.cannotAddCurrent())
+			return
+		targets = addTargets(self.service.session, playlists, track)
+		if not targets:
+			self.speak(messages.noOwnPlaylist())
+			return
+		gui.mainFrame.prePopup()
+		try:
+			self._chooser = playlistChooser(gui.mainFrame, track, targets)
+			try:
+				if self._chooser.ShowModal() != wx.ID_OK:
+					return
+				playlist = targets[self._chooser.GetSelection()]
+			finally:
+				self._chooser.Destroy()
+				self._chooser = None
+		finally:
+			gui.mainFrame.postPopup()
+
+		def added(_result, error):
+			if error is not None:
+				self.speak(messages.errorMessage(error))
+				return
+			if SpotifyDialog._instance:
+				SpotifyDialog._instance.reloadPlaylist(playlist["id"])
+			self.speak(messages.addedToPlaylist(track["name"], playlist["name"]))
+
+		self.runInBackground(lambda: self.service.library.addSong(playlist["id"], track["uri"]), added)
+
 	# -- scripts ---------------------------------------------------------------------------
 
 	@script(
@@ -283,6 +355,14 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 	)
 	def script_nowPlaying(self, gesture):
 		self.command(self.service.player.nowPlaying, messages.nowPlayingText)
+
+	@script(
+		# Translators: description of a command in the Input gestures dialog.
+		description=_("Spotify: adds the song that is playing to a playlist"),
+		gesture="kb:NVDA+alt+l",
+	)
+	def script_addCurrentToPlaylist(self, gesture):
+		wx.CallAfter(self.addCurrentToPlaylist)
 
 	@script(
 		# Translators: description of a command in the Input gestures dialog.

@@ -46,6 +46,17 @@ def isTrackUri(uri):
 	return bool(_URI_RE.match(str(uri or "")))
 
 
+def isSongUri(uri):
+	"""A song (not an episode): what Liked Songs accepts."""
+	return isTrackUri(uri) and uri.startswith("spotify:track:")
+
+
+def _songUri(uri):
+	if not isSongUri(uri):
+		raise SpotifyError("badRequest", "invalid song")
+	return uri
+
+
 def isContextUri(uri):
 	return bool(_CONTEXT_RE.match(str(uri or "")))
 
@@ -255,11 +266,18 @@ class SpotifyClient:
 		"""All the songs of a playlist, in the playlist order. Spotify only shows the
 		songs of playlists the user owns or collaborates on (403 for the others).
 		onTotal(total) is called once, with the real number of songs, after the first page."""
-		playlistId = checkId(playlistId)
+		path = "/playlists/%s/items" % checkId(playlistId)
+		return self._songs(path, {"additional_types": "track,episode"}, maxItems, onTotal)
+
+	def likedSongs(self, maxItems=MAX_PLAYLIST_ITEMS, onTotal=None):
+		"""The user's Liked Songs, newest first. Spotify keeps them apart from the playlists."""
+		return self._songs("/me/tracks", {}, maxItems, onTotal)
+
+	def _songs(self, path, query, maxItems, onTotal):
 		out = []
 		offset = 0
 		while len(out) < maxItems:
-			page = self._page(playlistId, offset)
+			page = self._page(path, query, offset)
 			if offset == 0 and onTotal is not None and isinstance(page.get("total"), int):
 				onTotal(page["total"])
 			items = page.get("items") or []
@@ -270,12 +288,12 @@ class SpotifyClient:
 				break
 		return out[:maxItems]
 
-	def _page(self, playlistId, offset):
+	def _page(self, path, query, offset):
 		"""One page of 50 songs. Reading a big playlist makes many requests in a row:
 		when Spotify asks to wait (429) a reasonable time, it waits and tries again."""
 		for attempt in range(4):
 			try:
-				return self.request("GET", "/playlists/%s/items" % playlistId, {"limit": 50, "offset": offset, "additional_types": "track,episode"}) or {}
+				return self.request("GET", path, dict(query, limit=50, offset=offset)) or {}
 			except SpotifyError as e:
 				if e.kind != "rateLimited" or attempt == 3 or (e.retryAfter or 0) > MAX_PAGE_RETRY_AFTER:
 					raise
@@ -301,6 +319,14 @@ class SpotifyClient:
 				old["snapshot_id"] = body["snapshot_id"]
 			result = self.request("DELETE", "/playlists/%s/tracks" % playlistId, body=old)
 		return (result or {}).get("snapshot_id") if isinstance(result, dict) else None
+
+	def likeSong(self, uri):
+		"""Adds a song to Liked Songs (nothing changes when it is already there)."""
+		return self.request("PUT", "/me/library", {"uris": _songUri(uri)})
+
+	def unlikeSong(self, uri):
+		"""Removes a song from Liked Songs."""
+		return self.request("DELETE", "/me/library", {"uris": _songUri(uri)})
 
 	def reorder(self, playlistId, rangeStart, insertBefore, snapshotId=None):
 		"""Moves one song (rangeStart) to before insertBefore. Returns the new snapshot id."""

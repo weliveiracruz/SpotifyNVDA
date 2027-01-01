@@ -11,6 +11,8 @@ import unicodedata
 from .errors import SpotifyError
 
 SORT_PREFS_KEY = "sortPrefs"
+#: Liked Songs is not a playlist on Spotify; here it is a branch with this id.
+LIKED_ID = "liked"
 #: Keys a playlist can be sorted by. "position" is the order saved on Spotify.
 SORT_KEYS = ("position", "name", "artists", "album", "addedAt", "durationMs")
 #: Saving an order moves one song per request: bigger changes are refused.
@@ -70,10 +72,26 @@ class Library:
 		with self._lock:
 			if not refresh and playlistId in self._items:
 				return list(self._items[playlistId])
-		entries = self.client.playlistItems(playlistId, onTotal=onTotal)
+		if playlistId == LIKED_ID:
+			self._needLibrary()
+			entries = self.client.likedSongs(onTotal=onTotal)
+		else:
+			entries = self.client.playlistItems(playlistId, onTotal=onTotal)
 		with self._lock:
 			self._items[playlistId] = entries
 		return list(entries)
+
+	def _needLibrary(self):
+		if not self.client.session.canUseLibrary:
+			raise SpotifyError("libraryScope")
+
+	def addSong(self, playlistId, uri):
+		if playlistId == LIKED_ID:
+			self._needLibrary()
+			self.client.likeSong(uri)
+		else:
+			self.client.addToPlaylist(playlistId, [uri])
+		self.forget(playlistId)
 
 	def cached(self, playlistId):
 		with self._lock:
@@ -146,7 +164,11 @@ class Library:
 		if not entry.get("playable", True) or not uri:
 			raise SpotifyError("restricted", "song cannot be removed")
 		count = self.copies(playlistId, uri)
-		self.client.removeFromPlaylist(playlistId, [uri])
+		if playlistId == LIKED_ID:
+			self._needLibrary()
+			self.client.unlikeSong(uri)
+		else:
+			self.client.removeFromPlaylist(playlistId, [uri])
 		self.forget(playlistId)
 		return count
 
@@ -155,6 +177,8 @@ class Library:
 	def saveOrder(self, playlistId, key, descending):
 		"""Changes the order of the playlist on Spotify. Re-reads the playlist first
 		and moves the songs one by one. Returns the number of moves."""
+		if playlistId == LIKED_ID:
+			raise SpotifyError("restricted", "order")
 		entries = self.items(playlistId, refresh=True)
 		order = [e["position"] for e in sortEntries(entries, key, descending)]
 		moves = planMoves(order)

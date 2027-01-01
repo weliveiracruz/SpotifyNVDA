@@ -4,6 +4,7 @@ settings panel and the shortcuts, with real wxPython and the Spotify mock.
 
 Run:  python tests/test_gui.py"""
 
+import json
 import os
 import sys
 
@@ -37,6 +38,8 @@ class FakeChoice:
 		return FakeChoice.answer
 
 	def GetSelection(self):
+		if isinstance(FakeChoice.selection, str):
+			return FakeChoice.shown[-1][2].index(FakeChoice.selection)
 		return FakeChoice.selection
 
 	def Destroy(self):
@@ -90,9 +93,10 @@ def run():
 	R.check("FUN-01 sign-in announced with the user name", "Signed in to Spotify as Wellington" in nvda_stubs.spoken(), nvda_stubs.spoken()[-3:])
 	R.check("FUN-01 status shows the user name", dlg.statusEdit.GetValue() == "Signed in as Wellington", dlg.statusEdit.GetValue())
 	R.check("RF-09 sign out shown after signing in", dlg.signOutButton.IsShown() and not dlg.signInButton.IsShown())
-	R.check("FUN-03 my playlists listed after signing in", dlg.listKind == "myPlaylists" and len(topTexts(dlg)) == 55, len(topTexts(dlg)))
-	R.check("FUN-03 list label says what and how many", dlg.resultsLabel.GetLabel() == "&Results: my playlists (55)", dlg.resultsLabel.GetLabel())
-	R.check("FUN-03 playlist line has name, owner and songs", topTexts(dlg)[0] == "Playlist 1 - Wellington, 1 songs", topTexts(dlg)[:1])
+	R.check("FUN-03 my playlists listed after signing in", dlg.listKind == "myPlaylists" and len(topTexts(dlg)) == 56, len(topTexts(dlg)))
+	R.check("FUN-03 list label says what and how many", dlg.resultsLabel.GetLabel() == "&Results: my playlists (56)", dlg.resultsLabel.GetLabel())
+	R.check("FUN-03 playlist line has name, owner and songs", topTexts(dlg)[1] == "Playlist 1 - Wellington, 1 songs", topTexts(dlg)[:2])
+	R.check("FUN-28 Liked Songs comes first in my playlists", topTexts(dlg)[0] == "Liked Songs", topTexts(dlg)[:1])
 	R.check("FUN-06 Add to playlist disabled for playlists", not dlg.addButton.IsEnabled())
 
 	# -- stays signed in (new plugin = NVDA restarted) -------------------------------------------
@@ -104,7 +108,7 @@ def run():
 	plugin2.openWindow()
 	d2 = mainDialog.SpotifyDialog._instance
 	pump(lambda: d2.listKind == "myPlaylists")
-	R.check("FUN-02 window opens signed in, with the playlists", d2.statusEdit.GetValue().startswith("Signed in as") and len(topTexts(d2)) == 55)
+	R.check("FUN-02 window opens signed in, with the playlists", d2.statusEdit.GetValue().startswith("Signed in as") and len(topTexts(d2)) == 56)
 	closeWindow()
 	plugin2.terminate()
 	R.check("FUN-15 terminate releases the settings panel", settingsPanel.SpotifySettingsPanel.plugin is None)
@@ -154,7 +158,7 @@ def run():
 	mainDialog.wx.SingleChoiceDialog = FakeChoice
 	try:
 		FakeChoice.shown.clear()
-		FakeChoice.selection = 0
+		FakeChoice.selection = "Playlist 1"
 		n = len(nvda_stubs.spoken())
 		click(dlg.addButton)
 		ok = waitSpoken(n, lambda s: s == "Garota de Ipanema added to Playlist 1")
@@ -215,7 +219,7 @@ def run():
 
 	# -- tree: songs inside the playlists (1.2.0) ----------------------------------------------------
 	tree = dlg.resultsTree
-	pump(lambda: dlg.listKind == "myPlaylists" and len(topTexts(dlg)) >= 55)
+	pump(lambda: dlg.listKind == "myPlaylists" and len(topTexts(dlg)) >= 56)
 	p3 = findTop(dlg, "Playlist 3 ")
 	R.check("FUN-20 playlists are expandable branches", p3 is not None and tree.ItemHasChildren(p3) and not tree.IsExpanded(p3))
 	tree.SelectItem(p3)
@@ -269,7 +273,7 @@ def run():
 	mainDialog.wx.SingleChoiceDialog = FakeChoice
 	try:
 		FakeChoice.answer = wx.ID_OK
-		FakeChoice.selection = [p["name"] for p in dlg._editablePlaylists()].index("Playlist 3")
+		FakeChoice.selection = "Playlist 3"
 		click(dlg.addButton)
 		ok = pump(lambda: len(childTexts(dlg, p3)) == 4)
 		R.check("FUN-20 adding a song refreshes the open playlist", ok, childTexts(dlg, p3))
@@ -394,6 +398,105 @@ def run():
 	R.check("FUN-22 sort dialog starts with the current choice", sd.values() == {"key": "addedAt", "descending": True, "save": False}, sd.values())
 	sd.Destroy()
 
+	# -- Liked Songs (1.5.0) -----------------------------------------------------------------------------
+	def likedTexts():
+		return [tree.GetItemData(c)["item"]["name"] for c in childNodes(dlg, findTop(dlg, "Liked Songs"))]
+
+	def openLiked():
+		node = findTop(dlg, "Liked Songs")
+		tree.Expand(node)
+		pump(lambda: tree.GetItemData(node).get("loaded"))
+		return node
+
+	def lastPlayBody():
+		return json.loads([r for r in MOCK.requests if r["path"] == "/v1/me/player/play"][-1]["body"])
+
+	liked = openLiked()
+	R.check("FUN-28 opening Liked Songs shows them, newest first", likedTexts() == [TRACKS[i]["name"] for i in (5, 1, 2)], likedTexts())
+	R.check("FUN-28 its name shows the number of songs", tree.GetItemText(liked) == "Liked Songs, 3 songs", tree.GetItemText(liked))
+	userSelect(dlg, liked)
+	R.check("FUN-28 Liked Songs can be played and sorted, not deleted", dlg.playButton.GetLabel() == "&Play Liked Songs" and dlg.sortButton.IsEnabled() and not dlg.deleteButton.IsEnabled())
+	nBoxes = len(RECORD["messageBoxes"])
+	nativeKey(dlg, 0x2E)
+	pump(timeout=0.3)
+	R.check("FUN-28 Delete key does nothing on Liked Songs", len(RECORD["messageBoxes"]) == nBoxes and findTop(dlg, "Liked Songs") is not None)
+	n = len(nvda_stubs.spoken())
+	click(dlg.playButton)
+	ok = waitSpoken(n, lambda s: s == "Playing Liked Songs")
+	R.check("FUN-28 plays the liked songs in order", ok and lastPlayBody().get("uris") == [TRACKS[i]["uri"] for i in (5, 1, 2)], (spokenSince(n), lastPlayBody()))
+	userSelect(dlg, childNodes(dlg, liked)[1])
+	n = len(nvda_stubs.spoken())
+	activate(dlg)
+	ok = waitSpoken(n, lambda s: s == "Playing " + TRACKS[1]["name"])
+	R.check("FUN-28 Enter on a liked song plays from it on", ok and lastPlayBody().get("uris") == [TRACKS[i]["uri"] for i in (1, 2)], (spokenSince(n), lastPlayBody()))
+
+	original = mainDialog.wx.SingleChoiceDialog
+	mainDialog.wx.SingleChoiceDialog = FakeChoice
+	FakeChoice.selection = "Liked Songs"
+	try:
+		MOCK.player["item"] = TRACKS[0]
+		n = len(nvda_stubs.spoken())
+		plugin.script_addCurrentToPlaylist(None)
+		ok = waitSpoken(n, lambda s: s == "Garota de Ipanema added to Liked Songs")
+		R.check("FUN-28 NVDA+Alt+L adds the current song to Liked Songs", ok and MOCK.liked[0]["track"] == TRACKS[0] and len(MOCK.liked) == 4, spokenSince(n))
+		R.check("FUN-28 the open Liked Songs shows the new song", pump(lambda: len(likedTexts()) == 4 and likedTexts()[0] == TRACKS[0]["name"]), likedTexts())
+
+		nvda_stubs.MESSAGEBOX_ANSWER["value"] = wx.YES
+		userSelect(dlg, childNodes(dlg, liked)[0])
+		n = len(nvda_stubs.spoken())
+		click(dlg.removeButton)
+		ok = waitSpoken(n, lambda s: s == "Garota de Ipanema removed from Liked Songs")
+		R.check("FUN-28 a song can be removed from Liked Songs", ok and len(MOCK.liked) == 3 and TRACKS[0] not in [e["track"] for e in MOCK.liked], spokenSince(n))
+		pump(lambda: len(likedTexts()) == 3)
+
+		userSelect(dlg, childNodes(dlg, liked)[1])
+		n = len(nvda_stubs.spoken())
+		MOCK.liked = [e for e in MOCK.liked if e["track"] != TRACKS[1]]
+		click(dlg.addButton)
+		R.check("FUN-28 Add to playlist in the window also offers Liked Songs", waitSpoken(n, lambda s: s == TRACKS[1]["name"] + " added to Liked Songs") and MOCK.liked[0]["track"] == TRACKS[1], spokenSince(n))
+
+		dlg.kindChoice.SetSelection(mainDialog.KIND_IN_PLAYLISTS)
+		dlg.searchEdit.SetValue("evidencias")
+		dlg.onSearch(None)
+		pump(lambda: dlg.listKind == "inPlaylists", 15)
+		R.check("FUN-28 Songs in my playlists also searches Liked Songs", topTexts(dlg) and topTexts(dlg)[0].startswith("Liked Songs") and likedTexts() == [TRACKS[5]["name"]], topTexts(dlg)[:2])
+		click(dlg.myPlaylistsButton)
+		pump(lambda: dlg.listKind == "myPlaylists")
+
+		# signed in before 1.5.0: no permission for Liked Songs yet
+		data = plugin.service.store.get("session")
+		data["scope"] = "playlist-read-private user-modify-playback-state"
+		plugin.service.store.set("session", data)
+		plugin.service.library.forget()
+		browser = useBrowser()
+		nvda_stubs.MESSAGEBOX_ANSWER["value"] = wx.NO
+		nBoxes = len(RECORD["messageBoxes"])
+		tree.Expand(findTop(dlg, "Liked Songs"))
+		pump(lambda: len(RECORD["messageBoxes"]) > nBoxes)
+		R.check("FUN-29 old sign-in: opening Liked Songs asks for the permission", len(RECORD["messageBoxes"]) == nBoxes + 1 and "permission" in RECORD["messageBoxes"][-1] and not tree.IsExpanded(findTop(dlg, "Liked Songs")), RECORD["messageBoxes"][nBoxes:])
+		R.check("FUN-29 answering No opens no page and stays signed in", not browser.urls and plugin.service.signedIn)
+		before = len(MOCK.liked)
+		n = len(nvda_stubs.spoken())
+		plugin.script_addCurrentToPlaylist(None)
+		R.check("FUN-29 old sign-in: NVDA+Alt+L into Liked Songs says what to do", waitSpoken(n, lambda s: s.startswith("Liked Songs needs a new Spotify permission")) and len(MOCK.liked) == before, spokenSince(n))
+		nvda_stubs.MESSAGEBOX_ANSWER["value"] = wx.YES
+		useBrowser("nothing")
+		dlg.offerLibraryPermission()
+		R.check("FUN-29 while waiting for the browser it can be cancelled", dlg.signInButton.IsShown() and dlg.signInButton.GetLabel() == "Cancel sign-&in" and not dlg.signOutButton.IsShown())
+		dlg.onSignIn(None)
+		pump(lambda: dlg._signInCancel is None)
+		R.check("FUN-29 cancelling keeps the current session", plugin.service.signedIn and dlg.signOutButton.IsShown() and not dlg.signInButton.IsShown())
+		useBrowser()
+		n = len(nvda_stubs.spoken())
+		tree.Expand(findTop(dlg, "Liked Songs"))
+		R.check("FUN-29 answering Yes signs in again with the permission", waitSpoken(n, lambda s: s.startswith("Signed in to Spotify")) and plugin.service.session.canUseLibrary, spokenSince(n))
+		waitSpoken(n, lambda s: s.startswith("Results: my playlists"))
+		openLiked()
+		R.check("FUN-29 Liked Songs opens after allowing", len(likedTexts()) == len(MOCK.liked), likedTexts())
+		nvda_stubs.MESSAGEBOX_ANSWER["value"] = wx.OK
+	finally:
+		mainDialog.wx.SingleChoiceDialog = original
+
 	# -- delete ------------------------------------------------------------------------------------------
 	p4 = findTop(dlg, "Playlist 4 ")
 	tree.SelectItem(p4)
@@ -473,6 +576,103 @@ def run():
 	n = len(nvda_stubs.spoken())
 	plugin.script_nowPlaying(None)
 	R.check("FUN-11 NVDA+Alt+A says what is paused", waitSpoken(n, lambda s: s.startswith("Paused: ")), spokenSince(n))
+
+	# -- add the song that is playing to a playlist (1.4.0) ------------------------------------------
+	current = dict(MOCK.player["item"])
+	target = [p for p in MOCK.playlists if p["id"] == "p0000003"][0]
+	original = mainDialog.wx.SingleChoiceDialog
+
+	class ChoiceWithShortcut(FakeChoice):
+		"""The shortcut is pressed again while the choice is open."""
+		raised = []
+
+		def ShowModal(self):
+			plugin.addCurrentToPlaylist()
+			return wx.ID_CANCEL
+
+		def Raise(self):
+			ChoiceWithShortcut.raised.append(1)
+
+	mainDialog.wx.SingleChoiceDialog = FakeChoice
+	try:
+		FakeChoice.answer = wx.ID_OK
+		FakeChoice.selection = "Playlist 3"
+		FakeChoice.shown.clear()
+		p3 = findTop(dlg, "Playlist 3 ")
+		tree.Expand(p3)
+		pump(lambda: tree.GetItemData(p3).get("loaded"))
+		count = len(childTexts(dlg, p3))
+		n = len(nvda_stubs.spoken())
+		plugin.script_addCurrentToPlaylist(None)
+		plugin.script_addCurrentToPlaylist(None)
+		ok = waitSpoken(n, lambda s: s == "%s added to Playlist 3" % current["name"])
+		R.check("FUN-27 NVDA+Alt+L adds the current song (also paused) to the chosen playlist", ok and target["tracks_added"][-1:] == [current["uri"]], spokenSince(n))
+		R.check("FUN-27 the choice names the song and offers only the user's own playlists", FakeChoice.shown and current["name"] in FakeChoice.shown[0][0] and "Playlist 3" in FakeChoice.shown[0][2] and "Playlist 5" not in FakeChoice.shown[0][2], FakeChoice.shown[:1])
+		R.check("FUN-27 pressing it twice opens a single choice", len(FakeChoice.shown) == 1, len(FakeChoice.shown))
+		R.check("FUN-27 the open playlist in the window shows the new song", pump(lambda: len(childTexts(dlg, p3)) == count + 1), childTexts(dlg, p3))
+
+		FakeChoice.answer = wx.ID_CANCEL
+		before = list(target["tracks_added"])
+		FakeChoice.shown.clear()
+		plugin.script_addCurrentToPlaylist(None)
+		pump(lambda: FakeChoice.shown)
+		pump(timeout=0.5)
+		R.check("FUN-27 cancelling the choice adds nothing", FakeChoice.shown and target["tracks_added"] == before)
+		FakeChoice.answer = wx.ID_OK
+
+		mainDialog.wx.SingleChoiceDialog = ChoiceWithShortcut
+		FakeChoice.shown.clear()
+		plugin.script_addCurrentToPlaylist(None)
+		pump(lambda: ChoiceWithShortcut.raised)
+		R.check("FUN-27 pressed with the choice open: brings it to the front, no second one", ChoiceWithShortcut.raised == [1] and len(FakeChoice.shown) == 1)
+		mainDialog.wx.SingleChoiceDialog = FakeChoice
+
+		MOCK.fail("POST", "/v1/playlists/p0000003/items", 403, {"error": {"status": 403, "message": "no"}})
+		n = len(nvda_stubs.spoken())
+		plugin.script_addCurrentToPlaylist(None)
+		R.check("FUN-27 refused by Spotify: explained, and not announced as added", waitSpoken(n, lambda s: s == "Spotify did not allow this action.") and not any("added to" in s for s in spokenSince(n)), spokenSince(n))
+
+		FakeChoice.shown.clear()
+		FakeChoice.answer = wx.ID_CANCEL
+		saved = MOCK.playlists
+		MOCK.playlists = [p for p in saved if p["owner"]["id"] != mock_spotify.USER_ID]
+		n = len(nvda_stubs.spoken())
+		plugin.script_addCurrentToPlaylist(None)
+		pump(lambda: FakeChoice.shown)
+		pump(timeout=0.3)
+		R.check("FUN-28 without a playlist of your own NVDA+Alt+L still offers Liked Songs", FakeChoice.shown and FakeChoice.shown[0][2] == ["Liked Songs"], FakeChoice.shown)
+		FakeChoice.shown.clear()
+		MOCK.player["item"] = dict(current, uri="spotify:episode:e0000001")
+		n = len(nvda_stubs.spoken())
+		plugin.script_addCurrentToPlaylist(None)
+		R.check("FUN-27 podcast episode without a playlist of your own: says how to create one", waitSpoken(n, lambda s: s.startswith("You have no playlist of your own yet. Press NVDA+Alt+P")) and not FakeChoice.shown, spokenSince(n))
+		MOCK.playlists = saved
+		FakeChoice.answer = wx.ID_OK
+
+		MOCK.player["item"] = {"name": "Gravação caseira", "uri": "spotify:local:::Gravacao:120", "is_local": True}
+		n = len(nvda_stubs.spoken())
+		plugin.script_addCurrentToPlaylist(None)
+		R.check("FUN-27 a local file cannot be added: explained", waitSpoken(n, lambda s: s == "What is playing cannot be added to a playlist.") and not FakeChoice.shown, spokenSince(n))
+		player, MOCK.player = MOCK.player, None
+		n = len(nvda_stubs.spoken())
+		plugin.script_addCurrentToPlaylist(None)
+		R.check("FUN-27 nothing playing: announced", waitSpoken(n, lambda s: s == "Nothing is playing on Spotify.") and not FakeChoice.shown, spokenSince(n))
+		MOCK.player = player
+		MOCK.player["item"] = current
+
+		# without the Spotify window
+		closeWindow()
+		before = len(target["tracks_added"])
+		n = len(nvda_stubs.spoken())
+		plugin.script_addCurrentToPlaylist(None)
+		ok = waitSpoken(n, lambda s: s == "%s added to Playlist 3" % current["name"])
+		R.check("FUN-27 works with the Spotify window closed, without opening it", ok and len(target["tracks_added"]) == before + 1 and mainDialog.SpotifyDialog._instance is None, spokenSince(n))
+	finally:
+		mainDialog.wx.SingleChoiceDialog = original
+	plugin.openWindow()
+	dlg = mainDialog.SpotifyDialog._instance
+	pump(lambda: dlg.listKind == "myPlaylists")
+
 	n = len(nvda_stubs.spoken())
 	plugin.script_resumeLast(None)
 	R.check("FUN-10 NVDA+Alt+U continues the last song", waitSpoken(n, lambda s: s.startswith("Continuing: ")) and MOCK.player["is_playing"], spokenSince(n))
@@ -547,6 +747,9 @@ def run():
 	n = len(nvda_stubs.spoken())
 	plugin.script_playPause(None)
 	R.check("FUN-12 shortcut without account says how to sign in", waitSpoken(n, lambda s: s.startswith("You are not signed in")), spokenSince(n))
+	n = len(nvda_stubs.spoken())
+	plugin.script_addCurrentToPlaylist(None)
+	R.check("FUN-27 NVDA+Alt+L without account says how to sign in", waitSpoken(n, lambda s: s.startswith("You are not signed in")), spokenSince(n))
 	n = len(nvda_stubs.spoken())
 	plugin.script_signOut(None)
 	R.check("RF-09 Sign out command without account explains", waitSpoken(n, lambda s: s.startswith("You are not signed in")), spokenSince(n))
